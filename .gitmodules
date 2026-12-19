@@ -1,0 +1,3 @@
+[submodule "grounder/pandaPIgrounder"]
+	path = grounder/pandaPIgrounder
+	url = https://github.com/panda-planner-dev/pandaPIgrounder.git
