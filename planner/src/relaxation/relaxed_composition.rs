@@ -186,8 +186,10 @@ mod tests {
             vec![HashSet::from([2])],
             vec![HashSet::from([1])],
         ));
+        // Include an internal "_m" as well as the method suffix. The
+        // random name from collapse_tn can contain this sequence too.
         let t4 = Task::Compound(CompoundTask {
-            name: "t4".to_string(),
+            name: "t4_mixed".to_string(),
             methods: vec![],
         });
         let t3 = Task::Compound(CompoundTask {
@@ -205,7 +207,7 @@ mod tests {
         });
         let domain = Rc::new(DomainTasks::new(vec![p1, p2, p3, p4, t1, t2, t3, t4]));
         let t4_m = Method::new(
-            "t4_m".to_string(),
+            "t4_mixed_m".to_string(),
             HTN::new(
                 BTreeSet::from([2, 3]),
                 vec![],
@@ -237,7 +239,7 @@ mod tests {
                 BTreeSet::from([1, 4]),
                 vec![],
                 domain.clone(),
-                HashMap::from([(1, domain.get_id("p1")), (4, domain.get_id("t4"))]),
+                HashMap::from([(1, domain.get_id("p1")), (4, domain.get_id("t4_mixed"))]),
             ),
         );
         let domain = domain.add_methods(vec![(4, t1_m), (5, t2_m), (6, t3_m), (7, t4_m)]);
@@ -274,16 +276,13 @@ mod tests {
         assert_eq!(encoded.facts.count(), 17);
         assert_eq!(encoded.actions.len(), 9);
         for action in encoded.actions.iter() {
-            let mut name = action.name.clone();
-            let flag = name.ends_with("_m");
-            if flag {
-                name = name.replace("_m", "");
-            }
-            let effect_id = encoded.facts.get_id(&name);
-            assert_eq!(action.effect[0].add[0].contains(&effect_id), true);
-            if !flag {
-                let precond_id = encoded.facts.get_id(&(name + "_reachable"));
-                assert_eq!(action.pre_cond.contains(&precond_id), true);
+            let method_task = action.name.strip_suffix("_m");
+            let name = method_task.unwrap_or(&action.name);
+            let effect_id = encoded.facts.get_id(name);
+            assert!(action.effect[0].add[0].contains(&effect_id));
+            if method_task.is_none() {
+                let precond_id = encoded.facts.get_id(&format!("{name}_reachable"));
+                assert!(action.pre_cond.contains(&precond_id));
             }
         }
     }
