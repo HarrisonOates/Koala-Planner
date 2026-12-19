@@ -1,0 +1,57 @@
+name: Koala CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, 'ci/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  planner:
+    name: Rust tests and Clippy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: planner
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust components
+        run: rustup component add clippy rustfmt
+      - name: Test the planner
+        run: cargo test --locked --all-targets
+      - name: Run Clippy
+        run: cargo clippy --locked --all-targets --message-format=short
+      - name: Check formatting (advisory)
+        run: |
+          if ! cargo fmt --all --check; then
+            echo "::warning::Rustfmt found differences. See the formatting step for the diff."
+          fi
+
+  hddl:
+    name: HDDL integration tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install build and test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bison build-essential flex gengetopt python3-pytest unzip
+      - name: Build the parser and grounder
+        run: scripts/build-hddl.sh
+      - name: Build the planner
+        run: cargo build --locked --release --manifest-path planner/Cargo.toml
+      - name: Test solve.py from HDDL to solution
+        run: /usr/bin/python3 -m pytest -q tests
